@@ -454,7 +454,7 @@ paths:
       security: [{ sessao: [] }]
       parameters:
         - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusReserva' } }
-        - { name: espacoId, in: query, schema: { type: string, format: uuid } }
+        - { name: espacoId, in: query, schema: { type: integer, minimum: 1, example: 1 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: porPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -534,7 +534,7 @@ components:
       name: id
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { type: integer, minimum: 1, example: 1 }
     IdReserva:
       name: id
       in: path
@@ -555,7 +555,7 @@ components:
       type: object
       required: [espacoId, inicioEm, fimEm, finalidade]
       properties:
-        espacoId: { type: string, format: uuid }
+        espacoId: { type: integer, minimum: 1, example: 1 }
         inicioEm: { type: string, format: date-time, example: '2026-12-01T09:00:00-03:00' }
         fimEm: { type: string, format: date-time, example: '2026-12-01T11:00:00-03:00' }
         finalidade: { type: string, minLength: 3, maxLength: 500 }
@@ -563,7 +563,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        espaco_id: { type: string, format: uuid }
+        espaco_id: { type: integer, minimum: 1, example: 1 }
         espaco_nome: { type: string }
         solicitante_id: { type: string, format: uuid }
         solicitante_nome: { type: string }
@@ -590,7 +590,7 @@ components:
     Espaco:
       type: object
       properties:
-        id: { type: string, format: uuid }
+        id: { type: integer, minimum: 1, example: 1 }
         nome: { type: string }
         tipo: { $ref: '#/components/schemas/TipoEspaco' }
         capacidade: { type: integer }

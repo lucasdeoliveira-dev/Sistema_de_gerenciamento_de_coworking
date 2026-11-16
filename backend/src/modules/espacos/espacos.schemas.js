@@ -45,7 +45,9 @@ const horariosSchema = z
   .max(21, 'No máximo 21 horários')
   .refine(semSobreposicao, { error: 'Há horários sobrepostos no mesmo dia.' });
 
-const idParams = z.object({ id: z.string().uuid('Identificador inválido') });
+const idParams = z.object({
+  id: z.coerce.number().int().min(1, 'Identificador inválido').max(2147483647, 'Identificador inválido'),
+});
 
 const listarQuery = z.object({
   pagina: z.coerce.number({ error: 'pagina deve ser um número' }).int().min(1, 'pagina deve ser 1 ou mais').default(1),
