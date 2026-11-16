@@ -1,0 +1,15 @@
+const service = require('./reservas.service');
+
+async function listar(req, res) {
+  res.json(await service.listar(req.validado.query, req.usuario));
+}
+
+async function obter(req, res) {
+  res.json(await service.obter(req.validado.params.id, req.usuario));
+}
+
+async function criar(req, res) {
+  res.status(201).json(await service.criar(req.validado.body, req.usuario, req.ctx));
+}
+
+module.exports = { listar, obter, criar };

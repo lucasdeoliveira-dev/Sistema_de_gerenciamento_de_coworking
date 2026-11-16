@@ -591,7 +591,52 @@ router.delete('/:id', autenticar, autorizar(PERFIS.ADMIN), validar({ params: s.i
 11. Antes de mandar para o Git: `docker compose exec api npm run formatar` e
    `docker compose exec api npm run verificar` (sem erros).
 
-### 8.3 Front: criar as telas do seu módulo
+### 8.3 Módulo 3 — Reservas: contrato de integração
+
+O back-end inicial do Módulo 3 fica em `backend/src/modules/reservas/`, mas está **estacionado**
+até a integração da migração do Módulo 2. Neste checkout, a migração está guardada como
+`database/migracoes/005_modulo3_reservas.sql.pendente`, fora do padrão `*.sql` aplicado pelo
+serviço `migrar`; as rotas também não estão registradas em `backend/src/routes.js`. Assim, o
+projeto-base pode iniciar sem a tabela `espacos`.
+
+Quando a migração `004_modulo2_espacos.sql` estiver integrada, confirme o contrato abaixo,
+renomeie a migração pendente para `005_modulo3_reservas.sql`, registre a rota e restaure o GRANT de
+`reservas` em `database/seguranca/990_permissoes.sql`. A falha anterior da migração 005 foi
+transacional e não a registrou como aplicada.
+
+O contrato planejado expõe:
+
+| Método e rota | Acesso | Descrição |
+|---|---|---|
+| `POST /reservas` | Logado | Cria uma solicitação pendente; o solicitante vem da sessão |
+| `GET /reservas` | Logado | Lista com paginação e filtros por `status` e `espacoId` |
+| `GET /reservas/:id` | Logado | Consulta uma reserva |
+
+Solicitantes consultam somente as próprias reservas; `ADMIN`, `GESTOR` e `RECEPCAO` podem
+consultar todas. A criação recebe `espacoId`, `inicioEm`, `fimEm` e `finalidade`; as datas
+precisam incluir fuso horário, o início deve estar no futuro e o término deve ser posterior ao
+início. O estado inicial é `PENDENTE`. Os estados previstos no banco são `PENDENTE`, `APROVADA`,
+`REJEITADA` e `CANCELADA`.
+
+**Dependências entre módulos:**
+
+- A migração `005_modulo3_reservas.sql` depende da tabela `espacos` da migração
+  `004_modulo2_espacos.sql`. O contrato esperado é `espacos(id, nome, ativo)`, com `id` UUID;
+  os nomes e os tipos das colunas precisam ser alinhados antes de aplicar as migrações.
+- O Módulo 2 deve conceder `SELECT ON espacos TO sgec_app` em
+  `database/seguranca/990_permissoes.sql`. A migração 005 cria a FK de `reservas.espaco_id` para
+  `espacos.id`.
+- A aprovação e as transições de estado são responsabilidade do Módulo 4. Antes de aprovar, ele
+  deve validar conflitos de horário de forma transacional. O Módulo 3 não impede solicitações
+  pendentes em horários coincidentes.
+- A migração 005 não pode ser aplicada antes da 004. Não rode `docker compose up` com a 005 ainda
+  sem a tabela `espacos`; primeiro integre a migração do Módulo 2 e confira o contrato acima.
+
+As rotas planejadas estão documentadas em `backend/src/docs/openapi.yaml`; o código segue as
+camadas do Módulo 1 e registra a solicitação com `transacao(req.ctx, ...)` para acionar os triggers
+de controle e auditoria. Elas não estão disponíveis enquanto o módulo estiver estacionado.
+
+### 8.4 Front: criar as telas do seu módulo
 
 1. Crie `frontend/src/modulos/<modulo>/` com `api.js` (uma função por rota da sua API) e
    `paginas/` (as telas). Use `modulos/auth` como modelo.

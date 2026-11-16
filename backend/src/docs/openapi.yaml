@@ -18,6 +18,8 @@ tags:
     description: Módulo 1 — Lucas de Oliveira. Cadastro, login, sessão, perfil e senhas.
   - name: Usuários
     description: Módulo 1 — Lucas de Oliveira. Gestão de contas (somente ADMIN).
+  - name: Reservas
+    description: Módulo 3 — Davi Medeiros de Oliveira. Contrato planejado; rotas ainda não habilitadas.
 
 paths:
   /saude:
@@ -353,6 +355,76 @@ paths:
         '403': { $ref: '#/components/responses/AcessoNegado' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
+  /reservas:
+    get:
+      tags: [Reservas]
+      summary: Lista reservas visíveis ao usuário logado
+      description: Solicitantes veem somente as próprias reservas; equipe vê todas.
+      security: [{ sessao: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusReserva' } }
+        - { name: espacoId, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: porPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de reservas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reserva' }
+                  total: { type: integer }
+                  pagina: { type: integer }
+                  porPagina: { type: integer }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+    post:
+      tags: [Reservas]
+      summary: Solicita uma reserva
+      description: A reserva é criada com status PENDENTE; a aprovação é responsabilidade do Módulo 4.
+      security: [{ sessao: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaReserva' }
+      responses:
+        '201':
+          description: Solicitação criada e aguardando aprovação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422':
+          description: O início da reserva precisa estar no futuro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /reservas/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Reservas]
+      summary: Consulta uma reserva
+      description: Solicitantes consultam somente as próprias reservas; equipe pode consultar todas.
+      security: [{ sessao: [] }]
+      responses:
+        '200':
+          description: Reserva encontrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
 components:
   securitySchemes:
     sessao:
@@ -375,6 +447,31 @@ components:
     TipoPessoa:
       type: string
       enum: [FISICA, JURIDICA]
+    StatusReserva:
+      type: string
+      enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA]
+    NovaReserva:
+      type: object
+      required: [espacoId, inicioEm, fimEm, finalidade]
+      properties:
+        espacoId: { type: string, format: uuid }
+        inicioEm: { type: string, format: date-time, example: '2026-12-01T09:00:00-03:00' }
+        fimEm: { type: string, format: date-time, example: '2026-12-01T11:00:00-03:00' }
+        finalidade: { type: string, minLength: 3, maxLength: 500 }
+    Reserva:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        espaco_id: { type: string, format: uuid }
+        espaco_nome: { type: string }
+        solicitante_id: { type: string, format: uuid }
+        solicitante_nome: { type: string }
+        inicio_em: { type: string, format: date-time }
+        fim_em: { type: string, format: date-time }
+        finalidade: { type: string }
+        status: { $ref: '#/components/schemas/StatusReserva' }
+        criado_em: { type: string, format: date-time }
+        atualizado_em: { type: string, format: date-time }
     Empresa:
       type: object
       properties:
