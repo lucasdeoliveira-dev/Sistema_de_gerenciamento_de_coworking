@@ -593,18 +593,7 @@ router.delete('/:id', autenticar, autorizar(PERFIS.ADMIN), validar({ params: s.i
 
 ### 8.3 Módulo 3 — Reservas: contrato de integração
 
-O back-end inicial do Módulo 3 fica em `backend/src/modules/reservas/`, mas está **estacionado**
-até a integração da migração do Módulo 2. Neste checkout, a migração está guardada como
-`database/migracoes/005_modulo3_reservas.sql.pendente`, fora do padrão `*.sql` aplicado pelo
-serviço `migrar`; as rotas também não estão registradas em `backend/src/routes.js`. Assim, o
-projeto-base pode iniciar sem a tabela `espacos`.
-
-Quando a migração `004_modulo2_espacos.sql` estiver integrada, confirme o contrato abaixo,
-renomeie a migração pendente para `005_modulo3_reservas.sql`, registre a rota e restaure o GRANT de
-`reservas` em `database/seguranca/990_permissoes.sql`. A falha anterior da migração 005 foi
-transacional e não a registrou como aplicada.
-
-O contrato planejado expõe:
+O back-end do Módulo 3 fica em `backend/src/modules/reservas/` e expõe:
 
 | Método e rota | Acesso | Descrição |
 |---|---|---|
@@ -618,23 +607,20 @@ precisam incluir fuso horário, o início deve estar no futuro e o término deve
 início. O estado inicial é `PENDENTE`. Os estados previstos no banco são `PENDENTE`, `APROVADA`,
 `REJEITADA` e `CANCELADA`.
 
-**Dependências entre módulos:**
+**Integração com os outros módulos:**
 
-- A migração `005_modulo3_reservas.sql` depende da tabela `espacos` da migração
-  `004_modulo2_espacos.sql`. O contrato esperado é `espacos(id, nome, ativo)`, com `id` UUID;
-  os nomes e os tipos das colunas precisam ser alinhados antes de aplicar as migrações.
-- O Módulo 2 deve conceder `SELECT ON espacos TO sgec_app` em
-  `database/seguranca/990_permissoes.sql`. A migração 005 cria a FK de `reservas.espaco_id` para
+- A migração 004 cria `espacos(id, nome, ativo)`, com `id` UUID. O Módulo 2 concede
+  `SELECT ON espacos TO sgec_app`; a migração 005 cria a FK de `reservas.espaco_id` para
   `espacos.id`.
 - A aprovação e as transições de estado são responsabilidade do Módulo 4. Antes de aprovar, ele
   deve validar conflitos de horário de forma transacional. O Módulo 3 não impede solicitações
   pendentes em horários coincidentes.
-- A migração 005 não pode ser aplicada antes da 004. Não rode `docker compose up` com a 005 ainda
-  sem a tabela `espacos`; primeiro integre a migração do Módulo 2 e confira o contrato acima.
+- A migração `005_modulo3_reservas.sql` é aplicada depois da
+  `004_modulo2_espacos.sql`, na ordem numérica normal do serviço `migrar`.
 
-As rotas planejadas estão documentadas em `backend/src/docs/openapi.yaml`; o código segue as
+As rotas estão documentadas em `backend/src/docs/openapi.yaml`; o código segue as
 camadas do Módulo 1 e registra a solicitação com `transacao(req.ctx, ...)` para acionar os triggers
-de controle e auditoria. Elas não estão disponíveis enquanto o módulo estiver estacionado.
+de controle e auditoria.
 
 ### 8.4 Front: criar as telas do seu módulo
 
