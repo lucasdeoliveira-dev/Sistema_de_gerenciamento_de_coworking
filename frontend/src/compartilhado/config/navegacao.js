@@ -9,6 +9,12 @@ export const MENU = [
     descricao: 'Coworking, laboratórios e salas, com os horários de funcionamento.',
   },
   {
+    rotulo: 'Reservas',
+    para: '/reservas',
+    perfis: null,
+    descricao: 'Solicitar horários e acompanhar o status das suas reservas.',
+  },
+  {
     rotulo: 'Usuários',
     para: '/admin/usuarios',
     perfis: [PERFIS.ADMIN],
@@ -23,11 +29,6 @@ export const MENU = [
 ];
 
 export const AREAS_EM_CONSTRUCAO = [
-  {
-    rotulo: 'Reservas',
-    descricao: 'Pedir um horário, aceitar o termo de uso e acompanhar os pedidos.',
-    responsavel: 'Davi',
-  },
   {
     rotulo: 'Aprovação e acesso',
     descricao: 'Aprovar ou recusar pedidos, QR Code de entrada e registro de saída.',

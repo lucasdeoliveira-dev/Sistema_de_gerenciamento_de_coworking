@@ -607,6 +607,10 @@ precisam incluir fuso horário, o início deve estar no futuro e o término deve
 início. O estado inicial é `PENDENTE`. Os estados previstos no banco são `PENDENTE`, `APROVADA`,
 `REJEITADA` e `CANCELADA`.
 
+Na interface, a página **Reservas** (`/reservas`) permite solicitar um horário em um espaço ativo
+e acompanhar as solicitações. A aprovação, a rejeição e o cancelamento ainda dependem do módulo
+de gestão de reservas.
+
 **Integração com os outros módulos:**
 
 - A migração 004 cria `espacos(id, nome, ativo)`, com `id` UUID. O Módulo 2 concede
