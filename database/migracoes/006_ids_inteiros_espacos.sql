@@ -33,19 +33,16 @@ ALTER TABLE espacos
 DROP INDEX uq_horarios_funcionamento_inicio;
 DROP INDEX ix_reservas_espaco_periodo;
 
-ALTER TABLE horarios_funcionamento
-    DROP COLUMN espaco_id,
-    RENAME COLUMN espaco_id_novo TO espaco_id,
-    ALTER COLUMN espaco_id SET NOT NULL;
+ALTER TABLE horarios_funcionamento DROP COLUMN espaco_id;
+ALTER TABLE horarios_funcionamento RENAME COLUMN espaco_id_novo TO espaco_id;
+ALTER TABLE horarios_funcionamento ALTER COLUMN espaco_id SET NOT NULL;
 
-ALTER TABLE reservas
-    DROP COLUMN espaco_id,
-    RENAME COLUMN espaco_id_novo TO espaco_id,
-    ALTER COLUMN espaco_id SET NOT NULL;
+ALTER TABLE reservas DROP COLUMN espaco_id;
+ALTER TABLE reservas RENAME COLUMN espaco_id_novo TO espaco_id;
+ALTER TABLE reservas ALTER COLUMN espaco_id SET NOT NULL;
 
-ALTER TABLE espacos
-    DROP COLUMN id,
-    RENAME COLUMN id_novo TO id;
+ALTER TABLE espacos DROP COLUMN id;
+ALTER TABLE espacos RENAME COLUMN id_novo TO id;
 
 ALTER TABLE espacos
     ADD CONSTRAINT pk_espacos PRIMARY KEY (id);
