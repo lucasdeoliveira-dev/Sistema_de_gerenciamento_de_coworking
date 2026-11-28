@@ -11,6 +11,8 @@ import MeuPerfil from '@/modulos/auth/paginas/MeuPerfil';
 import Usuarios from '@/modulos/usuarios/paginas/Usuarios';
 import Espacos from '@/modulos/espacos/paginas/Espacos';
 import Reservas from '@/modulos/reservas/paginas/Reservas';
+import AprovacaoReservas from '@/modulos/reservas/paginas/AprovacaoReservas';
+import { EQUIPE } from '@/compartilhado/config/perfis';
 import Inicio from '@/compartilhado/paginas/Inicio';
 import NaoEncontrado from '@/compartilhado/paginas/NaoEncontrado';
 
@@ -32,6 +34,9 @@ export default function App() {
           <Route path="meu-perfil" element={<MeuPerfil />} />
           <Route path="espacos" element={<Espacos />} />
           <Route path="reservas" element={<Reservas />} />
+          <Route element={<RotaProtegida perfis={EQUIPE} />}>
+            <Route path="aprovacao-reservas" element={<AprovacaoReservas />} />
+          </Route>
           <Route element={<RotaProtegida perfis={[PERFIS.ADMIN]} />}>
             <Route path="admin/usuarios" element={<Usuarios />} />
           </Route>

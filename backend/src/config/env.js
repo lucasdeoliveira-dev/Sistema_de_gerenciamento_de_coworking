@@ -48,6 +48,15 @@ const env = {
     email: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
     senha: process.env.ADMIN_SENHA || '',
   },
+
+  email: {
+    smtpHost: (process.env.SMTP_HOST || '').trim(),
+    smtpPort: inteiro('SMTP_PORT', 587),
+    smtpSecure: booleano('SMTP_SECURE', false),
+    smtpUser: (process.env.SMTP_USER || '').trim(),
+    smtpPassword: process.env.SMTP_PASSWORD || '',
+    remetente: (process.env.EMAIL_REMETENTE || '').trim(),
+  },
 };
 
 const USUARIOS_PROIBIDOS = ['postgres', 'sgec_admin', 'sgec_owner'];

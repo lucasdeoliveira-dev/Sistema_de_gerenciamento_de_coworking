@@ -516,6 +516,42 @@ paths:
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
+  /reservas/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/IdReserva'
+    patch:
+      tags: [Reservas]
+      summary: Aprova ou recusa uma solicitação pendente
+      description: Para recusar, motivoRejeicao é obrigatório. Envia um e-mail ao solicitante após salvar a decisão.
+      security: [{ sessao: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [APROVADA, REJEITADA]
+                motivoRejeicao:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                  description: Obrigatório quando status for REJEITADA.
+      responses:
+        '200':
+          description: Reserva atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
 components:
   securitySchemes:
     sessao:
@@ -571,6 +607,7 @@ components:
         fim_em: { type: string, format: date-time }
         finalidade: { type: string }
         status: { $ref: '#/components/schemas/StatusReserva' }
+        motivo_rejeicao: { type: string, nullable: true, maxLength: 500 }
         criado_em: { type: string, format: date-time }
         atualizado_em: { type: string, format: date-time }
     HorarioFuncionamento:

@@ -11,7 +11,12 @@ const espacoId = z
 
 const listarQuery = z.object({
   pagina: z.coerce.number({ error: 'pagina deve ser um número' }).int().min(1).default(1),
-  porPagina: z.coerce.number({ error: 'porPagina deve ser um número' }).int().min(1).max(100).default(20),
+  porPagina: z.coerce
+    .number({ error: 'porPagina deve ser um número' })
+    .int()
+    .min(1)
+    .max(100)
+    .default(20),
   status: z.enum(STATUS_RESERVA, { error: 'Status de reserva inválido' }).optional(),
   espacoId: espacoId.optional(),
 });
@@ -28,4 +33,24 @@ const criarSchema = z
     path: ['fimEm'],
   });
 
-module.exports = { idParams, listarQuery, criarSchema };
+const atualizarStatusSchema = z
+  .object({
+    status: z.enum(['APROVADA', 'REJEITADA'], {
+      error: 'A decisão deve ser aprovar ou rejeitar a reserva',
+    }),
+    motivoRejeicao: z
+      .string()
+      .trim()
+      .min(3, 'O motivo da recusa deve ter pelo menos 3 caracteres')
+      .max(500, 'O motivo da recusa deve ter no máximo 500 caracteres')
+      .optional(),
+  })
+  .refine(
+    (dados) => dados.status !== 'REJEITADA' || Boolean(dados.motivoRejeicao),
+    {
+      error: 'Informe o motivo da recusa',
+      path: ['motivoRejeicao'],
+    },
+  );
+
+module.exports = { idParams, listarQuery, criarSchema, atualizarStatusSchema };
