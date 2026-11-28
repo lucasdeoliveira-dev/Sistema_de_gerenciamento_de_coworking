@@ -12,4 +12,14 @@ async function criar(req, res) {
   res.status(201).json(await service.criar(req.validado.body, req.usuario, req.ctx));
 }
 
-module.exports = { listar, obter, criar };
+async function atualizarStatus(req, res) {
+  res.json(
+    await service.atualizarStatus(
+      req.validado.params.id,
+      req.validado.body,
+      req.ctx,
+    ),
+  );
+}
+
+module.exports = { listar, obter, criar, atualizarStatus };
