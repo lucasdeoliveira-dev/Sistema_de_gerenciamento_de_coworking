@@ -1,4 +1,4 @@
-import { PERFIS, EQUIPE } from '@/compartilhado/config/perfis';
+import { PERFIS, EQUIPE, GESTAO } from '@/compartilhado/config/perfis';
 
 export const MENU = [
   { rotulo: 'Início', para: '/', perfis: null },
@@ -21,6 +21,12 @@ export const MENU = [
     descricao: 'Analisar, aprovar ou negar solicitações de reserva.',
   },
   {
+    rotulo: 'Relatórios',
+    para: '/relatorios',
+    perfis: GESTAO,
+    descricao: 'Taxa de ocupação, horas de uso, horários de pico e perfil de quem solicita.',
+  },
+  {
     rotulo: 'Usuários',
     para: '/admin/usuarios',
     perfis: [PERFIS.ADMIN],
@@ -34,13 +40,7 @@ export const MENU = [
   },
 ];
 
-export const AREAS_EM_CONSTRUCAO = [
-  {
-    rotulo: 'Cadastros e relatórios',
-    descricao: 'Empresas, recursos e estoque, relatórios de uso.',
-    responsavel: 'André',
-  },
-];
+export const AREAS_EM_CONSTRUCAO = [];
 
 export const itensVisiveis = (perfil) =>
   MENU.filter((item) => !item.perfis || item.perfis.includes(perfil));

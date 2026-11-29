@@ -12,5 +12,6 @@ router.use('/auth', require('./modules/auth/auth.routes'));
 router.use('/usuarios', require('./modules/usuarios/usuarios.routes'));
 router.use('/espacos', require('./modules/espacos/espacos.routes'));
 router.use('/reservas', require('./modules/reservas/reservas.routes'));
+router.use('/relatorios', require('./modules/relatorios/relatorios.routes'));
 
 module.exports = router;

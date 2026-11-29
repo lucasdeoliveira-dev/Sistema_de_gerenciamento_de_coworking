@@ -29,6 +29,7 @@ const VAZIO = {
   telefone: '',
   senha: '',
   confirmacao: '',
+  aceiteTermos: false,
   empresa: EMPRESA_VAZIA,
 };
 
@@ -40,6 +41,7 @@ function validar(dados) {
   if (dados.telefone && somenteDigitos(dados.telefone).length < 10) erros.telefone = 'Informe o DDD e o número.';
   if (!senhaForte(dados.senha)) erros.senha = 'A senha ainda não atende a todos os requisitos.';
   if (dados.confirmacao !== dados.senha) erros.confirmacao = 'As senhas não são iguais.';
+  if (!dados.aceiteTermos) erros.aceiteTermos = 'É preciso aceitar os termos para criar a conta.';
   if (dados.tipoPessoa === TIPOS_PESSOA.JURIDICA) {
     const errosEmpresa = validarEmpresa(dados.empresa);
     if (Object.keys(errosEmpresa).length > 0) erros.empresa = errosEmpresa;
@@ -81,6 +83,7 @@ export default function Cadastro() {
         cpf: dados.cpf ? somenteDigitos(dados.cpf) : null,
         telefone: vazioParaNull(dados.telefone),
         senha: dados.senha,
+        aceiteTermos: dados.aceiteTermos,
         ...(juridica && { empresa: empresaParaApi(dados.empresa) }),
       });
     } catch (falha) {
@@ -182,6 +185,25 @@ export default function Cadastro() {
           erro={errosCampo.confirmacao}
           required
         />
+        <div>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="aceiteTermos"
+              checked={dados.aceiteTermos}
+              onChange={(e) => alterar('aceiteTermos', e.target.checked)}
+              aria-invalid={errosCampo.aceiteTermos ? true : undefined}
+              className="mt-0.5 size-4 shrink-0 rounded border-borda text-marca focus:ring-2 focus:ring-marca/25"
+            />
+            <span className="text-suave">
+              Li e aceito os <strong className="text-texto">Termos de Uso</strong> e a{' '}
+              <strong className="text-texto">Política de Privacidade</strong>, e autorizo o tratamento dos meus dados
+              pessoais conforme a LGPD.
+            </span>
+          </label>
+          {errosCampo.aceiteTermos && <p className="mt-1 text-sm text-erro">{errosCampo.aceiteTermos}</p>}
+        </div>
+
         <Botao type="submit" carregando={enviando} textoCarregando="Criando conta…" className="w-full">
           Criar conta
         </Botao>

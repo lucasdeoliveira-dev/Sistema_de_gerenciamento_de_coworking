@@ -47,6 +47,9 @@ GRANT SELECT, INSERT, UPDATE ON espacos, horarios_funcionamento TO sgec_app;
 
 GRANT SELECT, INSERT, UPDATE ON reservas TO sgec_app;
 
+-- Módulo 5: consentimentos são append-only (sem UPDATE/DELETE).
+GRANT SELECT, INSERT ON consentimentos TO sgec_app;
+
 GRANT USAGE ON SCHEMA public, auditoria TO sgec_leitura;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO sgec_leitura;
 GRANT SELECT ON auditoria.alteracoes TO sgec_leitura;

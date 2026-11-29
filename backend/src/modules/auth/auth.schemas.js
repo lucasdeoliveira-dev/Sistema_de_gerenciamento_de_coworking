@@ -74,7 +74,9 @@ const comTipoPessoa = (forma) =>
     })
     .transform((d) => (d.tipoPessoa === 'FISICA' ? { ...d, empresa: undefined } : d));
 
-const registroSchema = comTipoPessoa({ nome, email, cpf, telefone, senha: senhaForte });
+const aceiteTermos = z.literal(true, { error: 'É preciso aceitar os termos para criar a conta.' });
+
+const registroSchema = comTipoPessoa({ nome, email, cpf, telefone, senha: senhaForte, aceiteTermos });
 
 const loginSchema = z.object({
   email,

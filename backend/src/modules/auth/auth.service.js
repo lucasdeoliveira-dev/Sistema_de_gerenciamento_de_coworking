@@ -1,12 +1,14 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const env = require('../../config/env');
+const { TERMOS } = require('../../config/termos');
 const { transacao, definirUsuarioDaTransacao } = require('../../database/pool');
 const AppError = require('../../utils/AppError');
 const { gerarToken } = require('../../utils/tokens');
 const { enviarRecuperacaoSenha } = require('../../utils/email');
 const usuariosRepo = require('../usuarios/usuarios.repository');
 const empresasRepo = require('../empresas/empresas.repository');
+const consentimentosRepo = require('../consentimentos/consentimentos.repository');
 const sessoesRepo = require('./sessoes.repository');
 const tentativasRepo = require('./tentativas.repository');
 const recuperacaoRepo = require('./recuperacao.repository');
@@ -46,7 +48,7 @@ async function registrar(dados, ctx) {
 
   return transacao(ctx, async (db) => {
     const empresaId = dados.empresa ? await empresasRepo.criar(db, dados.empresa) : null;
-    return usuariosRepo.criar(db, {
+    const usuario = await usuariosRepo.criar(db, {
       nome: dados.nome,
       email: dados.email,
       cpf: dados.cpf,
@@ -55,6 +57,12 @@ async function registrar(dados, ctx) {
       perfil: 'SOLICITANTE',
       empresaId,
     });
+    await consentimentosRepo.registrar(db, {
+      usuarioId: usuario.id,
+      versao: TERMOS.VERSAO,
+      ip: ctx.ip,
+    });
+    return usuario;
   });
 }
 

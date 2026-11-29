@@ -38,20 +38,22 @@ export default function Inicio() {
         </ul>
       </Secao>
 
-      <Secao
-        titulo="Em construção pela equipe"
-        descricao="Estas áreas entram no sistema conforme cada módulo do projeto for concluído."
-      >
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {AREAS_EM_CONSTRUCAO.map((area) => (
-            <li key={area.rotulo} className="rounded-lg border border-dashed border-borda p-4">
-              <span className="block font-bold">{area.rotulo}</span>
-              <span className="mt-1 block text-sm text-suave">{area.descricao}</span>
-              <span className="mt-2 block text-xs font-bold text-suave">Responsável: {area.responsavel}</span>
-            </li>
-          ))}
-        </ul>
-      </Secao>
+      {AREAS_EM_CONSTRUCAO.length > 0 && (
+        <Secao
+          titulo="Em construção pela equipe"
+          descricao="Estas áreas entram no sistema conforme cada módulo do projeto for concluído."
+        >
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {AREAS_EM_CONSTRUCAO.map((area) => (
+              <li key={area.rotulo} className="rounded-lg border border-dashed border-borda p-4">
+                <span className="block font-bold">{area.rotulo}</span>
+                <span className="mt-1 block text-sm text-suave">{area.descricao}</span>
+                <span className="mt-2 block text-xs font-bold text-suave">Responsável: {area.responsavel}</span>
+              </li>
+            ))}
+          </ul>
+        </Secao>
+      )}
     </div>
   );
 }
