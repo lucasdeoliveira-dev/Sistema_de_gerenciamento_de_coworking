@@ -15,7 +15,8 @@ const HORARIOS = `COALESCE(
              AND h.ativo),
          '[]'::json)`;
 
-const SELECAO = `SELECT e.id, e.nome, e.tipo, e.capacidade, e.ativo, e.criado_em, e.atualizado_em,
+const SELECAO = `SELECT e.id, e.nome, e.tipo, e.capacidade, e.descricao, e.equipamentos, e.termos_uso,
+       e.ativo, e.criado_em, e.atualizado_em,
        ${HORARIOS} AS horarios
   FROM espacos e`;
 
@@ -24,12 +25,12 @@ async function buscarPorId(id, db = { query }) {
   return rows[0] ?? null;
 }
 
-async function criar(db, { nome, tipo, capacidade }) {
+async function criar(db, { nome, tipo, capacidade, descricao, equipamentos, termosUso }) {
   const { rows } = await db.query(
-    `INSERT INTO espacos (nome, tipo, capacidade)
-     VALUES ($1, $2, $3)
+    `INSERT INTO espacos (nome, tipo, capacidade, descricao, equipamentos, termos_uso)
+     VALUES ($1, $2, $3, $4, $5::text[], $6)
      RETURNING id`,
-    [nome, tipo, capacidade],
+    [nome, tipo, capacidade, descricao ?? null, equipamentos ?? [], termosUso ?? null],
   );
   return rows[0].id;
 }
@@ -38,6 +39,9 @@ const CAMPOS_EDITAVEIS = {
   nome: 'nome',
   tipo: 'tipo',
   capacidade: 'capacidade',
+  descricao: 'descricao',
+  equipamentos: 'equipamentos',
+  termosUso: 'termos_uso',
   ativo: 'ativo',
 };
 
@@ -76,7 +80,8 @@ async function listar({ pagina, porPagina, busca, tipo, ativo }) {
 
   if (busca) {
     valores.push(`%${busca.replace(/[\\%_]/g, '\\$&')}%`);
-    filtros.push(`e.nome ILIKE $${valores.length}`);
+    const n = valores.length;
+    filtros.push(`(e.nome ILIKE $${n} OR e.descricao ILIKE $${n} OR array_to_string(e.equipamentos, ' ') ILIKE $${n})`);
   }
   if (tipo) {
     valores.push(tipo);
@@ -101,4 +106,23 @@ async function listar({ pagina, porPagina, busca, tipo, ativo }) {
   return { itens: rows, total: contagem[0].total, pagina, porPagina };
 }
 
-module.exports = { buscarPorId, criar, atualizar, substituirHorarios, listar };
+async function agendaDaSemana(espacoId, inicio, usuarioId) {
+  const { rows } = await query(
+    `WITH janela AS (
+       SELECT ($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS de,
+              ($2::date + 7)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS ate
+     )
+     SELECT r.inicio_em, r.fim_em, r.status, (r.solicitante_id = $3::uuid) AS minha,
+            CASE WHEN r.solicitante_id = $3::uuid THEN r.id END AS reserva_id
+       FROM reservas r, janela j
+      WHERE r.espaco_id = $1
+        AND r.inicio_em < j.ate
+        AND r.fim_em > j.de
+        AND (r.status = 'APROVADA' OR (r.status = 'PENDENTE' AND r.solicitante_id = $3::uuid))
+      ORDER BY r.inicio_em`,
+    [espacoId, inicio, usuarioId],
+  );
+  return rows;
+}
+
+module.exports = { buscarPorId, criar, atualizar, substituirHorarios, listar, agendaDaSemana };

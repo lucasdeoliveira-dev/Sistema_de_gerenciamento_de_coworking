@@ -49,6 +49,10 @@ const env = {
     senha: process.env.ADMIN_SENHA || '',
   },
 
+  backup: {
+    copiasMantidas: Math.max(1, inteiro('BACKUP_MANTER', 5)),
+  },
+
   email: {
     smtpHost: (process.env.SMTP_HOST || '').trim(),
     smtpPort: inteiro('SMTP_PORT', 587),

@@ -27,6 +27,7 @@ $senhas = @{
   DB_APP_PASSWORD       = NovaSenha 24
   DB_LEITURA_PASSWORD   = NovaSenha 24
   ADMIN_SENHA           = NovaSenha 16
+  BACKUP_SENHA          = NovaSenha 32
 }
 
 $linhas = Get-Content $modelo | ForEach-Object {

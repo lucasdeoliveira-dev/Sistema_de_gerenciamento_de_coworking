@@ -13,6 +13,8 @@ import Espacos from '@/modulos/espacos/paginas/Espacos';
 import Reservas from '@/modulos/reservas/paginas/Reservas';
 import AprovacaoReservas from '@/modulos/reservas/paginas/AprovacaoReservas';
 import Relatorios from '@/modulos/relatorios/paginas/Relatorios';
+import CheckinReservas from '@/modulos/reservas/paginas/CheckinReservas';
+import Backups from '@/modulos/backups/paginas/Backups';
 import { EQUIPE, GESTAO } from '@/compartilhado/config/perfis';
 import Inicio from '@/compartilhado/paginas/Inicio';
 import NaoEncontrado from '@/compartilhado/paginas/NaoEncontrado';
@@ -35,14 +37,18 @@ export default function App() {
           <Route path="meu-perfil" element={<MeuPerfil />} />
           <Route path="espacos" element={<Espacos />} />
           <Route path="reservas" element={<Reservas />} />
-          <Route element={<RotaProtegida perfis={EQUIPE} />}>
+          <Route element={<RotaProtegida perfis={GESTAO} />}>
             <Route path="aprovacao-reservas" element={<AprovacaoReservas />} />
           </Route>
           <Route element={<RotaProtegida perfis={GESTAO} />}>
             <Route path="relatorios" element={<Relatorios />} />
           </Route>
+          <Route element={<RotaProtegida perfis={EQUIPE} />}>
+            <Route path="checkin" element={<CheckinReservas />} />
+          </Route>
           <Route element={<RotaProtegida perfis={[PERFIS.ADMIN]} />}>
             <Route path="admin/usuarios" element={<Usuarios />} />
+            <Route path="admin/backups" element={<Backups />} />
           </Route>
           <Route path="*" element={<NaoEncontrado />} />
         </Route>

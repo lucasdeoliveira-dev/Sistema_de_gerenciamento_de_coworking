@@ -15,7 +15,7 @@ export const NOMES_PERFIS = Object.freeze({
 export const DESCRICOES_PERFIS = Object.freeze({
   ADMIN: 'Administra todo o sistema, inclusive as contas de acesso.',
   GESTOR: 'Gerencia espaços e recursos, aprova reservas e acompanha relatórios.',
-  RECEPCAO: 'Aprova reservas e registra a entrada e a saída das pessoas.',
+  RECEPCAO: 'Acompanha as reservas e registra a entrada das pessoas pelo check-in.',
   SOLICITANTE: 'Consulta a disponibilidade e pede reservas dos espaços.',
 });
 

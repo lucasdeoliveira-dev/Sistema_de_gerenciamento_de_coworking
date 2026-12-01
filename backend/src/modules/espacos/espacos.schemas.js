@@ -12,6 +12,39 @@ const capacidade = z
 
 const nome = z.string({ error: 'Nome é obrigatório' }).trim().min(2, 'Nome muito curto').max(120, 'Nome muito longo');
 
+const textoOpcional = (maximo, mensagem) => z.string().trim().max(maximo, mensagem).nullable();
+
+function vazioParaNulo(dados) {
+  const saida = { ...dados };
+  for (const campo of ['descricao', 'termosUso']) {
+    if (saida[campo] === '') saida[campo] = null;
+  }
+  return saida;
+}
+
+const descricao = textoOpcional(1000, 'A descrição pode ter no máximo 1000 caracteres');
+const termosUso = textoOpcional(2000, 'Os termos de uso podem ter no máximo 2000 caracteres');
+
+const equipamentos = z
+  .array(
+    z
+      .string({ error: 'Equipamento inválido' })
+      .trim()
+      .min(1, 'Equipamento vazio')
+      .max(80, 'Cada equipamento pode ter no máximo 80 caracteres'),
+    { error: 'Equipamentos devem ser uma lista' },
+  )
+  .max(30, 'No máximo 30 equipamentos')
+  .transform((lista) => {
+    const vistos = new Set();
+    return lista.filter((item) => {
+      const chave = item.toLocaleLowerCase('pt-BR');
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+  });
+
 const hora = z.string({ error: 'Horário inválido' }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM');
 
 const horarioSchema = z
@@ -65,23 +98,47 @@ const listarQuery = z.object({
     .optional(),
 });
 
-const criarSchema = z.object({
-  nome,
-  tipo,
-  capacidade,
-  horarios: horariosSchema,
-});
+const criarSchema = z
+  .object({
+    nome,
+    tipo,
+    capacidade,
+    descricao: descricao.optional(),
+    equipamentos: equipamentos.default([]),
+    termosUso: termosUso.optional(),
+    horarios: horariosSchema,
+  })
+  .transform(vazioParaNulo);
 
 const atualizarSchema = z
   .object({
     nome: nome.optional(),
     tipo: tipo.optional(),
     capacidade: capacidade.optional(),
+    descricao: descricao.optional(),
+    equipamentos: equipamentos.optional(),
+    termosUso: termosUso.optional(),
     ativo: z.boolean({ error: 'ativo deve ser true ou false' }).optional(),
     horarios: horariosSchema.optional(),
   })
   .refine((d) => Object.values(d).some((v) => v !== undefined), {
     error: 'Envie ao menos um campo para atualizar',
-  });
+  })
+  .transform(vazioParaNulo);
 
-module.exports = { idParams, listarQuery, criarSchema, atualizarSchema };
+function dataReal(valor) {
+  const [ano, mes, dia] = valor.split('-').map(Number);
+  const d = new Date(Date.UTC(ano, mes - 1, dia));
+  return ano >= 2000 && d.getUTCFullYear() === ano && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
+const agendaQuery = z.object({
+  inicio: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use uma data no formato AAAA-MM-DD')
+    .refine(dataReal, 'Data inválida')
+    .optional(),
+});
+
+module.exports = { idParams, listarQuery, criarSchema, atualizarSchema, agendaQuery };

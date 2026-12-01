@@ -43,6 +43,27 @@ services:
       db:
         condition: service_healthy
 
+  backup:
+    build: ./database/backup
+    container_name: sgec-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      DB_NAME: ${DB_NAME}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      BACKUP_SENHA: ${BACKUP_SENHA:?Defina BACKUP_SENHA no .env (senha da criptografia dos backups)}
+      BACKUP_MANTER: ${BACKUP_MANTER:-5}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./database/backup.sh:/backup.sh:ro
+      - ${BACKUP_DISCO_HOST:-C:/}:/host/c
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    security_opt:
+      - no-new-privileges:true
+
   api:
     build:
       context: ./backend
@@ -68,6 +89,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
+      BACKUP_MANTER: ${BACKUP_MANTER:-5}
       TZ: America/Sao_Paulo
     depends_on:
       db:

@@ -5,6 +5,7 @@ const CONSTRAINTS = {
   uq_usuarios_email: [409, 'EMAIL_EM_USO', 'Este e-mail já está cadastrado.'],
   uq_usuarios_cpf: [409, 'CPF_EM_USO', 'Este CPF já está cadastrado.'],
   uq_espacos_nome: [409, 'ESPACO_DUPLICADO', 'Já existe um espaço com esse nome.'],
+  uq_espacos_nome_normalizado: [409, 'ESPACO_DUPLICADO', 'Já existe um espaço com esse nome.'],
   uq_horarios_funcionamento_inicio: [409, 'HORARIO_DUPLICADO', 'Já existe um horário começando nesse minuto.'],
   uq_empresas_cnpj: [
     409,
@@ -21,6 +22,9 @@ const CODIGOS = {
   23503: [409, 'REFERENCIA_INVALIDA', 'Registro relacionado não existe ou está em uso.'],
   23514: [422, 'REGRA_VIOLADA', 'Os dados não atendem às regras do sistema.'],
   '22P02': [400, 'FORMATO_INVALIDO', 'Formato de dado inválido.'],
+  22021: [400, 'FORMATO_INVALIDO', 'O texto enviado tem caracteres inválidos.'],
+  22007: [400, 'FORMATO_INVALIDO', 'Data ou horário inválido.'],
+  22008: [400, 'FORMATO_INVALIDO', 'Data ou horário fora do intervalo permitido.'],
 };
 
 function responder(res, status, codigo, mensagem, detalhes) {
@@ -38,6 +42,9 @@ function tratarErros(erro, req, res, _next) {
 
   if (erro.type === 'entity.parse.failed') {
     return responder(res, 400, 'JSON_INVALIDO', 'O corpo da requisição não é um JSON válido.');
+  }
+  if (erro instanceof URIError) {
+    return responder(res, 400, 'URL_INVALIDA', 'O endereço tem caracteres inválidos.');
   }
   if (erro.type === 'entity.too.large') {
     return responder(res, 413, 'CORPO_GRANDE', 'Requisição muito grande.');

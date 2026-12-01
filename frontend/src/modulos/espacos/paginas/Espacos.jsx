@@ -11,6 +11,7 @@ import Paginacao from '@/compartilhado/componentes/Paginacao';
 import FiltrosEspacos from '@/modulos/espacos/componentes/FiltrosEspacos';
 import TabelaEspacos from '@/modulos/espacos/componentes/TabelaEspacos';
 import ModalEspaco from '@/modulos/espacos/componentes/ModalEspaco';
+import CatalogoEspacos from '@/modulos/espacos/componentes/CatalogoEspacos';
 
 const POR_PAGINA = 20;
 
@@ -68,7 +69,11 @@ export default function Espacos() {
     <div className="space-y-6">
       <CabecalhoPagina
         titulo="Espaços"
-        descricao="Coworking, laboratórios e salas, com os dias e horários em que funcionam."
+        descricao={
+          podeGerir
+            ? 'Coworking, laboratórios e salas, com os dias e horários em que funcionam.'
+            : 'Conheça os espaços, os equipamentos de cada um e quando funcionam.'
+        }
       >
         {podeGerir && <Botao onClick={() => setCriando(true)}>Novo espaço</Botao>}
       </CabecalhoPagina>
@@ -102,7 +107,11 @@ export default function Espacos() {
 
       {resultado && resultado.itens.length > 0 && (
         <>
-          <TabelaEspacos espacos={resultado.itens} aoEditar={podeGerir ? setEditando : null} />
+          {podeGerir ? (
+            <TabelaEspacos espacos={resultado.itens} aoEditar={setEditando} />
+          ) : (
+            <CatalogoEspacos espacos={resultado.itens} />
+          )}
           <Paginacao pagina={pagina} porPagina={POR_PAGINA} total={resultado.total} aoMudarPagina={setPagina} />
         </>
       )}

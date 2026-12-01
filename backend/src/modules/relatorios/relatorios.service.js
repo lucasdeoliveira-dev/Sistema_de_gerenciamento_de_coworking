@@ -4,7 +4,7 @@ const DIAS_PADRAO = 30;
 const STATUS = ['PENDENTE', 'APROVADA', 'REJEITADA', 'CANCELADA'];
 
 const num = (v) => Number(v ?? 0);
-const iso = (d) => d.toISOString().slice(0, 10);
+const iso = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
 
 // Período padrão: últimos 30 dias (incluindo hoje).
 function periodoPadrao() {

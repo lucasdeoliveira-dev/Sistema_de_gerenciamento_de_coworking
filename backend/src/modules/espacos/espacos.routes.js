@@ -10,6 +10,7 @@ const router = Router();
 
 router.get('/', autenticar, validar({ query: s.listarQuery }), controller.listar);
 router.post('/', autenticar, autorizar(...GESTAO), validar({ body: s.criarSchema }), controller.criar);
+router.get('/:id/agenda', autenticar, validar({ params: s.idParams, query: s.agendaQuery }), controller.agenda);
 router.get('/:id', autenticar, validar({ params: s.idParams }), controller.obter);
 router.patch(
   '/:id',
