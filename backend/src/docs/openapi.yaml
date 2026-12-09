@@ -22,6 +22,8 @@ tags:
     description: Módulo 2 — Samuel. Espaços e horários de funcionamento.
   - name: Reservas
     description: Módulo 3 — Davi Medeiros de Oliveira. Solicitação e consulta de reservas.
+  - name: Relatórios
+    description: Módulo 5 — André Vendruscolo Júnior. Dashboard de ocupação (somente ADMIN e GESTOR).
 
 paths:
   /saude:
@@ -552,6 +554,29 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/Conflito' }
 
+  /relatorios/ocupacao:
+    get:
+      tags: [Relatórios]
+      summary: Painel de ocupação (taxa de uso, horas, horários de pico e perfil dos solicitantes)
+      description: >-
+        Somente ADMIN e GESTOR. Sem período informado, usa os últimos 30 dias.
+        Ocupação, horas de uso, horários de pico e perfil consideram apenas
+        reservas APROVADAS. A taxa de ocupação é horas usadas ÷ horas de
+        funcionamento no período.
+      security: [{ sessao: [] }]
+      parameters:
+        - { name: inicio, in: query, schema: { type: string, format: date }, description: 'Data inicial AAAA-MM-DD. Padrão: 30 dias atrás.' }
+        - { name: fim, in: query, schema: { type: string, format: date }, description: 'Data final AAAA-MM-DD. Padrão: hoje.' }
+      responses:
+        '200':
+          description: Relatório de ocupação do período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatorioOcupacao' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+
 components:
   securitySchemes:
     sessao:
@@ -587,6 +612,80 @@ components:
     StatusReserva:
       type: string
       enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA]
+    RelatorioOcupacao:
+      type: object
+      description: 'Módulo 5 — dados do dashboard de ocupação.'
+      properties:
+        periodo:
+          type: object
+          properties:
+            inicio: { type: string, format: date }
+            fim: { type: string, format: date }
+        resumo:
+          type: object
+          properties:
+            totalReservas: { type: integer }
+            reservasAprovadas: { type: integer }
+            horasUso: { type: number, description: Horas de uso (reservas aprovadas) }
+            taxaOcupacao: { type: number, nullable: true, description: 'Percentual 0-100; null quando não há horas disponíveis' }
+        porStatus:
+          type: array
+          items:
+            type: object
+            properties:
+              status: { $ref: '#/components/schemas/StatusReserva' }
+              total: { type: integer }
+              horas: { type: number }
+        ocupacaoPorEspaco:
+          type: array
+          items:
+            type: object
+            properties:
+              espacoId: { type: integer }
+              nome: { type: string }
+              tipo: { $ref: '#/components/schemas/TipoEspaco' }
+              capacidade: { type: integer }
+              ativo: { type: boolean }
+              reservas: { type: integer }
+              horasUso: { type: number }
+              horasDisponiveis: { type: number }
+              taxaOcupacao: { type: number, nullable: true }
+        horariosPico:
+          type: array
+          description: Sempre 24 itens (hora 0 a 23); horas de uso por hora do dia.
+          items:
+            type: object
+            properties:
+              hora: { type: integer, minimum: 0, maximum: 23 }
+              horas: { type: integer }
+        perfilSolicitantes:
+          type: object
+          properties:
+            porTipo:
+              type: array
+              items:
+                type: object
+                properties:
+                  tipo: { $ref: '#/components/schemas/TipoPessoa' }
+                  reservas: { type: integer }
+                  horas: { type: number }
+            top:
+              type: array
+              description: Até 10 solicitantes que mais reservaram.
+              items:
+                type: object
+                properties:
+                  usuarioId: { type: string, format: uuid }
+                  nome: { type: string }
+                  tipo: { $ref: '#/components/schemas/TipoPessoa' }
+                  empresa:
+                    type: object
+                    nullable: true
+                    properties:
+                      razaoSocial: { type: string }
+                      nomeFantasia: { type: string, nullable: true }
+                  reservas: { type: integer }
+                  horas: { type: number }
     NovaReserva:
       type: object
       required: [espacoId, inicioEm, fimEm, finalidade]
@@ -689,7 +788,7 @@ components:
         nomeFantasia: { type: string, nullable: true }
     NovaConta:
       type: object
-      required: [nome, email, senha]
+      required: [nome, email, senha, aceiteTermos]
       properties:
         tipoPessoa: { $ref: '#/components/schemas/TipoPessoa' }
         nome: { type: string, minLength: 2, maxLength: 150 }
@@ -697,6 +796,10 @@ components:
         cpf: { type: string, nullable: true, example: '52998224725' }
         telefone: { type: string, nullable: true }
         senha: { type: string, format: password, minLength: 8, description: Pelo menos uma letra e um número }
+        aceiteTermos:
+          type: boolean
+          enum: [true]
+          description: 'Módulo 5 — aceite dos termos (LGPD). Precisa ser true; o aceite fica registrado com versão, data/hora e IP.'
         empresa: { $ref: '#/components/schemas/EmpresaNova' }
     Usuario:
       type: object
