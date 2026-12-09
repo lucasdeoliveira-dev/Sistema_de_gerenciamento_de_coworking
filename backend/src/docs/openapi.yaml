@@ -22,6 +22,8 @@ tags:
     description: Módulo 2 — Samuel. Espaços e horários de funcionamento.
   - name: Reservas
     description: Módulo 3 — Davi Medeiros de Oliveira. Solicitação e consulta de reservas.
+  - name: Aprovações
+    description: Módulo 4 - Victor Alexandre. Aprovação ou recusa de reservas pendentes (ADMIN e GESTOR).
   - name: Relatórios
     description: Módulo 5 — André Vendruscolo Júnior. Ocupação, horas de uso e perfil dos solicitantes (ADMIN e GESTOR).
   - name: Check-in
@@ -561,7 +563,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/IdReserva'
     patch:
-      tags: [Reservas]
+      tags: [Aprovações]
       summary: Aprova ou recusa uma solicitação pendente (ADMIN e GESTOR)
       description: |
         Para recusar, motivoRejeicao é obrigatório (e só é gravado na recusa).
