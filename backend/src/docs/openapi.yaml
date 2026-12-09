@@ -23,7 +23,11 @@ tags:
   - name: Reservas
     description: Módulo 3 — Davi Medeiros de Oliveira. Solicitação e consulta de reservas.
   - name: Relatórios
-    description: Módulo 5 — André Vendruscolo Júnior. Dashboard de ocupação (somente ADMIN e GESTOR).
+    description: Módulo 5 — André Vendruscolo Júnior. Ocupação, horas de uso e perfil dos solicitantes (ADMIN e GESTOR).
+  - name: Check-in
+    description: Entrada por QR Code ou código de 8 caracteres, gerado quando a reserva é aprovada.
+  - name: Backups
+    description: Cópias de segurança do banco em ZIP com AES-256, salvas em C:\backup e numa pasta adicional (somente ADMIN).
 
 paths:
   /saude:
@@ -46,11 +50,22 @@ paths:
     post:
       tags: [Autenticação]
       summary: Cria uma conta pública (sempre com perfil SOLICITANTE)
+      description: Registra o aceite dos termos (LGPD) com versão, data/hora e IP.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NovaConta' }
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/NovaConta'
+                - type: object
+                  required: [aceiteTermos]
+                  properties:
+                    aceiteTermos:
+                      type: boolean
+                      enum: [true]
+                      example: true
+                      description: Aceite dos Termos de Uso e da Política de Privacidade (LGPD).
       responses:
         '201':
           description: Conta criada
@@ -366,7 +381,7 @@ paths:
       description: Quem não é da gestão só vê espaços ativos.
       security: [{ sessao: [] }]
       parameters:
-        - { name: busca, in: query, schema: { type: string }, description: Nome do espaço }
+        - { name: busca, in: query, schema: { type: string }, description: 'Nome, descrição ou equipamento' }
         - { name: tipo, in: query, schema: { $ref: '#/components/schemas/TipoEspaco' } }
         - { name: ativo, in: query, schema: { type: string, enum: ['true', 'false'] }, description: Só a gestão }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -448,6 +463,30 @@ paths:
         '409': { $ref: '#/components/responses/Conflito' }
         '422': { $ref: '#/components/responses/DadosInvalidos' }
 
+  /espacos/{id}/agenda:
+    parameters:
+      - $ref: '#/components/parameters/IdEspaco'
+    get:
+      tags: [Espaços]
+      summary: Agenda da semana (segunda a domingo) para montar o calendário
+      description: |
+        Mostra a grade de funcionamento e os horários ocupados da semana que contém a data `inicio`
+        (sem data, usa a semana atual no horário de Brasília). Reservas aprovadas de outras pessoas aparecem só como
+        ocupadas, sem nome nem finalidade; as pendentes aparecem apenas para quem as pediu. Limite de um ano para trás
+        ou para frente.
+      security: [{ sessao: [] }]
+      parameters:
+        - { name: inicio, in: query, schema: { type: string, format: date, example: '2027-03-03' } }
+      responses:
+        '200':
+          description: Agenda da semana
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgendaSemana' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
   /reservas:
     get:
       tags: [Reservas]
@@ -523,8 +562,12 @@ paths:
       - $ref: '#/components/parameters/IdReserva'
     patch:
       tags: [Reservas]
-      summary: Aprova ou recusa uma solicitação pendente
-      description: Para recusar, motivoRejeicao é obrigatório. Envia um e-mail ao solicitante após salvar a decisão.
+      summary: Aprova ou recusa uma solicitação pendente (ADMIN e GESTOR)
+      description: |
+        Para recusar, motivoRejeicao é obrigatório (e só é gravado na recusa).
+        Para aprovar, a reserva precisa ainda não ter começado, o espaço precisa estar ativo,
+        caber no horário de funcionamento e ter 20 minutos de folga das outras aprovadas.
+        Envia um e-mail ao solicitante após salvar a decisão.
       security: [{ sessao: [] }]
       requestBody:
         required: true
@@ -553,26 +596,205 @@ paths:
         '403': { $ref: '#/components/responses/AcessoNegado' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/DadosInvalidos' }
+
+  /reservas/{id}/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/IdReserva'
+    patch:
+      tags: [Reservas]
+      summary: Cancela uma reserva pendente ou aprovada que ainda não começou
+      description: O solicitante cancela as próprias reservas; a equipe pode cancelar qualquer uma.
+      security: [{ sessao: [] }]
+      responses:
+        '200':
+          description: Reserva cancelada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /reservas/{id}/checkin:
+    parameters:
+      - $ref: '#/components/parameters/IdReserva'
+    get:
+      tags: [Check-in]
+      summary: Código de entrada (QR Code) de uma reserva aprovada
+      description: |
+        Só quem pediu a reserva vê o código; para qualquer outra pessoa a resposta é 404. O código é gerado quando a
+        reserva é aprovada e vale de 15 minutos antes do início até o fim.
+      security: [{ sessao: [] }]
+      responses:
+        '200':
+          description: Código de entrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodigoEntrada' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: A reserva não está aprovada (SEM_CHECKIN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /reservas/checkin:
+    post:
+      tags: [Check-in]
+      summary: Registra a entrada de quem tem reserva (ADMIN, GESTOR e RECEPCAO)
+      description: Aceita o código com letras minúsculas, espaços ou hífen (`abcd-2345`). Depois da entrada a reserva não pode mais ser cancelada.
+      security: [{ sessao: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo]
+              properties:
+                codigo: { type: string, example: ABCD-2345, description: '8 caracteres (A-Z sem I e O, 2-9)' }
+      responses:
+        '200':
+          description: Entrada registrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+        '404':
+          description: Código não encontrado (CODIGO_INVALIDO)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+        '409':
+          description: Reserva não aprovada ou entrada já registrada (RESERVA_NAO_APROVADA, CHECKIN_JA_FEITO)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+        '422':
+          description: Fora da janela de entrada (CHECKIN_CEDO, CHECKIN_ENCERRADO)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
 
   /relatorios/ocupacao:
     get:
       tags: [Relatórios]
-      summary: Painel de ocupação (taxa de uso, horas, horários de pico e perfil dos solicitantes)
-      description: >-
-        Somente ADMIN e GESTOR. Sem período informado, usa os últimos 30 dias.
-        Ocupação, horas de uso, horários de pico e perfil consideram apenas
-        reservas APROVADAS. A taxa de ocupação é horas usadas ÷ horas de
-        funcionamento no período.
+      summary: Taxa de ocupação, horas de uso, horários de pico e perfil dos solicitantes
+      description: Sem período, usa os últimos 30 dias. O período pode ter no máximo 366 dias.
       security: [{ sessao: [] }]
       parameters:
-        - { name: inicio, in: query, schema: { type: string, format: date }, description: 'Data inicial AAAA-MM-DD. Padrão: 30 dias atrás.' }
-        - { name: fim, in: query, schema: { type: string, format: date }, description: 'Data final AAAA-MM-DD. Padrão: hoje.' }
+        - { name: inicio, in: query, schema: { type: string, format: date, example: '2026-11-01' } }
+        - { name: fim, in: query, schema: { type: string, format: date, example: '2026-11-30' } }
       responses:
         '200':
-          description: Relatório de ocupação do período
+          description: Relatório do período
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RelatorioOcupacao' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+
+  /backups:
+    get:
+      tags: [Backups]
+      summary: Histórico de backups e resumo (somente ADMIN)
+      security: [{ sessao: [] }]
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: porPagina, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Lista paginada e resumo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Backup' } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+                  porPagina: { type: integer }
+                  resumo:
+                    type: object
+                    properties:
+                      ultimo_concluido_em: { type: string, format: date-time, nullable: true }
+                      copias_disponiveis: { type: integer }
+                      ultimo_pedido_em: { type: string, format: date-time, nullable: true }
+                      em_andamento: { type: boolean }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+    post:
+      tags: [Backups]
+      summary: Pede um backup agora (somente ADMIN)
+      description: |
+        A API só registra o pedido. Quem faz o backup é o serviço `backup` do Docker, que confere a fila a cada
+        2 segundos: roda `pg_dump`, compacta num ZIP criptografado com AES-256 (senha `BACKUP_SENHA` do `.env`),
+        grava em `C:\backup` e copia para a pasta adicional, se houver. O backup automático sai todo dia às 02:00.
+      security: [{ sessao: [] }]
+      responses:
+        '202':
+          description: Pedido aceito e colocado na fila
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Backup' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+        '409':
+          description: Já existe um backup na fila ou em andamento (BACKUP_EM_ANDAMENTO)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+        '429':
+          description: Pedido manual há menos de 5 minutos (BACKUP_RECENTE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /backups/configuracao:
+    get:
+      tags: [Backups]
+      summary: Pastas do backup, horário automático e resultado da verificação da pasta adicional (somente ADMIN)
+      security: [{ sessao: [] }]
+      responses:
+        '200':
+          description: Configuração atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoBackup' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+    put:
+      tags: [Backups]
+      summary: Define ou remove a pasta adicional (somente ADMIN)
+      description: |
+        A pasta principal `C:\backup` é fixa. A pasta adicional precisa ser um caminho completo no disco C:
+        (aceita `/` ou `\`, maiúsculas ou minúsculas). Depois de salvar, `verificacao` fica `VERIFICANDO` até o
+        serviço de backup conferir se a pasta existe (em cerca de 2 segundos); aí vira `OK`, `NAO_EXISTE` ou
+        `SEM_PERMISSAO`, com a mensagem em `verificacao_mensagem`. Envie `null` (ou texto vazio) para remover.
+      security: [{ sessao: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pastaAdicional]
+              properties:
+                pastaAdicional: { type: string, nullable: true, maxLength: 240, example: 'C:\Backups\SGEC' }
+      responses:
+        '200':
+          description: Pasta salva; a verificação acontece logo em seguida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoBackup' }
         '400': { $ref: '#/components/responses/DadosInvalidos' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/AcessoNegado' }
@@ -614,7 +836,6 @@ components:
       enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA]
     RelatorioOcupacao:
       type: object
-      description: 'Módulo 5 — dados do dashboard de ocupação.'
       properties:
         periodo:
           type: object
@@ -626,8 +847,8 @@ components:
           properties:
             totalReservas: { type: integer }
             reservasAprovadas: { type: integer }
-            horasUso: { type: number, description: Horas de uso (reservas aprovadas) }
-            taxaOcupacao: { type: number, nullable: true, description: 'Percentual 0-100; null quando não há horas disponíveis' }
+            horasUso: { type: number }
+            taxaOcupacao: { type: number, nullable: true, description: 'Percentual de 0 a 100' }
         porStatus:
           type: array
           items:
@@ -652,7 +873,6 @@ components:
               taxaOcupacao: { type: number, nullable: true }
         horariosPico:
           type: array
-          description: Sempre 24 itens (hora 0 a 23); horas de uso por hora do dia.
           items:
             type: object
             properties:
@@ -671,7 +891,6 @@ components:
                   horas: { type: number }
             top:
               type: array
-              description: Até 10 solicitantes que mais reservaram.
               items:
                 type: object
                 properties:
@@ -691,8 +910,12 @@ components:
       required: [espacoId, inicioEm, fimEm, finalidade]
       properties:
         espacoId: { type: integer, minimum: 1, example: 1 }
-        inicioEm: { type: string, format: date-time, example: '2026-12-01T09:00:00-03:00' }
-        fimEm: { type: string, format: date-time, example: '2026-12-01T11:00:00-03:00' }
+        inicioEm:
+          type: string
+          format: date-time
+          example: '2027-03-01T09:00:00-03:00'
+          description: No futuro (até 180 dias), dentro de uma faixa de funcionamento do espaço
+        fimEm: { type: string, format: date-time, example: '2027-03-01T11:00:00-03:00' }
         finalidade: { type: string, minLength: 3, maxLength: 500 }
     Reserva:
       type: object
@@ -707,8 +930,80 @@ components:
         finalidade: { type: string }
         status: { $ref: '#/components/schemas/StatusReserva' }
         motivo_rejeicao: { type: string, nullable: true, maxLength: 500 }
+        checkin_em:
+          { type: string, format: date-time, nullable: true, description: Quando a recepção registrou a entrada }
         criado_em: { type: string, format: date-time }
         atualizado_em: { type: string, format: date-time }
+    ConfiguracaoBackup:
+      type: object
+      properties:
+        pasta_principal: { type: string, example: 'C:\backup' }
+        horario_automatico: { type: string, example: '02:00' }
+        copias_mantidas:
+          {
+            type: integer,
+            example: 5,
+            description: Quantos backups ficam em cada pasta; o mais antigo sai quando entra um novo,
+          }
+        criptografia: { type: string, example: ZIP AES-256 }
+        pasta_adicional: { type: string, nullable: true, example: 'C:\Backups\SGEC' }
+        verificacao: { type: string, enum: [SEM_PASTA, VERIFICANDO, OK, NAO_EXISTE, SEM_PERMISSAO] }
+        verificacao_mensagem:
+          {
+            type: string,
+            nullable: true,
+            example: 'A pasta C:\Backups\SGEC não existe. Crie a pasta no servidor ou corrija o caminho.',
+          }
+        verificado_em: { type: string, format: date-time, nullable: true }
+        atualizado_em: { type: string, format: date-time }
+        atualizado_por_nome: { type: string, nullable: true }
+    AgendaSemana:
+      type: object
+      properties:
+        espaco:
+          type: object
+          properties:
+            id: { type: integer, example: 1 }
+            nome: { type: string }
+            horarios: { type: array, items: { $ref: '#/components/schemas/HorarioFuncionamento' } }
+        inicio: { type: string, format: date, example: '2027-03-01', description: Segunda-feira }
+        fim: { type: string, format: date, example: '2027-03-07', description: Domingo }
+        intervaloMinutos: { type: integer, example: 20, description: Folga obrigatória entre duas reservas }
+        ocupados:
+          type: array
+          items:
+            type: object
+            properties:
+              inicio_em: { type: string, format: date-time }
+              fim_em: { type: string, format: date-time }
+              status: { type: string, enum: [APROVADA, PENDENTE] }
+              minha: { type: boolean, description: Se a reserva é de quem está consultando }
+              reserva_id: { type: string, format: uuid, nullable: true, description: Só nas próprias reservas }
+    CodigoEntrada:
+      type: object
+      properties:
+        codigo: { type: string, example: ABCD2345 }
+        validoDe: { type: string, format: date-time }
+        validoAte: { type: string, format: date-time }
+        checkinEm: { type: string, format: date-time, nullable: true }
+    Backup:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        origem: { type: string, enum: [MANUAL, AGENDADO] }
+        status: { type: string, enum: [SOLICITADO, EM_ANDAMENTO, CONCLUIDO, FALHOU] }
+        solicitado_em: { type: string, format: date-time }
+        iniciado_em: { type: string, format: date-time, nullable: true }
+        concluido_em: { type: string, format: date-time, nullable: true }
+        arquivo: { type: string, nullable: true, example: sgec-20270301-020000.zip }
+        criptografia: { type: string, nullable: true, example: ZIP AES-256 }
+        copia_pasta: { type: string, nullable: true, example: 'C:\Backups\SGEC' }
+        copia_status: { type: string, nullable: true, enum: [OK, FALHOU, SEM_PASTA] }
+        copia_erro: { type: string, nullable: true }
+        tamanho_bytes: { type: string, nullable: true, example: '118000' }
+        disponivel: { type: boolean, description: Falso quando o arquivo já foi apagado de C:\backup pela rotação }
+        erro: { type: string, nullable: true }
+        solicitado_por_nome: { type: string, nullable: true }
     HorarioFuncionamento:
       type: object
       properties:
@@ -730,6 +1025,9 @@ components:
         nome: { type: string }
         tipo: { $ref: '#/components/schemas/TipoEspaco' }
         capacidade: { type: integer }
+        descricao: { type: string, nullable: true }
+        equipamentos: { type: array, items: { type: string } }
+        termos_uso: { type: string, nullable: true }
         ativo: { type: boolean }
         criado_em: { type: string, format: date-time }
         atualizado_em: { type: string, format: date-time }
@@ -743,6 +1041,19 @@ components:
         nome: { type: string, minLength: 2, maxLength: 120 }
         tipo: { $ref: '#/components/schemas/TipoEspaco' }
         capacidade: { type: integer, minimum: 1, maximum: 500 }
+        descricao:
+          {
+            type: string,
+            nullable: true,
+            maxLength: 1000,
+            example: Sala com mesa para 8 pessoas e TV para apresentações,
+          }
+        equipamentos:
+          type: array
+          maxItems: 30
+          items: { type: string, maxLength: 80 }
+          example: [Projetor, Quadro branco]
+        termosUso: { type: string, nullable: true, maxLength: 2000, example: Deixe a sala organizada ao sair. }
         horarios:
           type: array
           minItems: 1
@@ -754,6 +1065,19 @@ components:
         nome: { type: string, minLength: 2, maxLength: 120 }
         tipo: { $ref: '#/components/schemas/TipoEspaco' }
         capacidade: { type: integer, minimum: 1, maximum: 500 }
+        descricao:
+          {
+            type: string,
+            nullable: true,
+            maxLength: 1000,
+            example: Sala com mesa para 8 pessoas e TV para apresentações,
+          }
+        equipamentos:
+          type: array
+          maxItems: 30
+          items: { type: string, maxLength: 80 }
+          example: [Projetor, Quadro branco]
+        termosUso: { type: string, nullable: true, maxLength: 2000, example: Deixe a sala organizada ao sair. }
         ativo: { type: boolean }
         horarios:
           type: array
@@ -788,7 +1112,7 @@ components:
         nomeFantasia: { type: string, nullable: true }
     NovaConta:
       type: object
-      required: [nome, email, senha, aceiteTermos]
+      required: [nome, email, senha]
       properties:
         tipoPessoa: { $ref: '#/components/schemas/TipoPessoa' }
         nome: { type: string, minLength: 2, maxLength: 150 }
@@ -796,10 +1120,6 @@ components:
         cpf: { type: string, nullable: true, example: '52998224725' }
         telefone: { type: string, nullable: true }
         senha: { type: string, format: password, minLength: 8, description: Pelo menos uma letra e um número }
-        aceiteTermos:
-          type: boolean
-          enum: [true]
-          description: 'Módulo 5 — aceite dos termos (LGPD). Precisa ser true; o aceite fica registrado com versão, data/hora e IP.'
         empresa: { $ref: '#/components/schemas/EmpresaNova' }
     Usuario:
       type: object

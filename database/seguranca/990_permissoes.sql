@@ -50,6 +50,13 @@ GRANT SELECT, INSERT, UPDATE ON reservas TO sgec_app;
 -- Módulo 5: consentimentos são append-only (sem UPDATE/DELETE).
 GRANT SELECT, INSERT ON consentimentos TO sgec_app;
 
+-- Backups: a API lê a lista e só consegue pedir um backup (as outras colunas
+-- ficam com o valor padrão: origem MANUAL, status SOLICITADO).
+GRANT SELECT ON backups TO sgec_app;
+GRANT INSERT (solicitado_por) ON backups TO sgec_app;
+GRANT SELECT ON backup_configuracao TO sgec_app;
+GRANT UPDATE (pasta_adicional, atualizado_por) ON backup_configuracao TO sgec_app;
+
 GRANT USAGE ON SCHEMA public, auditoria TO sgec_leitura;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO sgec_leitura;
 GRANT SELECT ON auditoria.alteracoes TO sgec_leitura;

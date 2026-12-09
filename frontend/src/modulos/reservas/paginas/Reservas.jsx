@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/modulos/auth/AuthContext';
 import { listarEspacos } from '@/modulos/espacos/api';
 import { EQUIPE } from '@/compartilhado/config/perfis';
@@ -11,7 +12,9 @@ import Alerta from '@/compartilhado/componentes/Alerta';
 import EstadoVazio from '@/compartilhado/componentes/EstadoVazio';
 import Paginacao from '@/compartilhado/componentes/Paginacao';
 import Secao from '@/compartilhado/componentes/Secao';
-import { criarReserva, listarReservas } from '@/modulos/reservas/api';
+import { cancelarReserva, criarReserva, listarReservas } from '@/modulos/reservas/api';
+import AgendaSemanal from '@/modulos/reservas/componentes/AgendaSemanal';
+import ModalCodigoEntrada from '@/modulos/reservas/componentes/ModalCodigoEntrada';
 
 const POR_PAGINA = 20;
 const FORMULARIO_INICIAL = { espacoId: '', inicioEm: '', fimEm: '', finalidade: '' };
@@ -48,6 +51,10 @@ export default function Reservas() {
   const [resultado, setResultado] = useState(null);
   const [erroLista, setErroLista] = useState(null);
   const [versao, setVersao] = useState(0);
+  const [cancelando, setCancelando] = useState(null);
+  const [codigoAberto, setCodigoAberto] = useState(null);
+  const [parametros] = useSearchParams();
+  const espacoDaUrl = parametros.get('espaco');
 
   useEffect(() => {
     const controle = new AbortController();
@@ -55,6 +62,9 @@ export default function Reservas() {
       .then((dados) => {
         setEspacos(dados.itens);
         setErroEspacos(null);
+        if (espacoDaUrl && dados.itens.some((espaco) => String(espaco.id) === espacoDaUrl)) {
+          setFormulario((atual) => ({ ...atual, espacoId: espacoDaUrl }));
+        }
       })
       .catch((erro) => {
         if (erro.name !== 'AbortError') setErroEspacos(erro.message);
@@ -63,7 +73,7 @@ export default function Reservas() {
         if (!controle.signal.aborted) setCarregandoEspacos(false);
       });
     return () => controle.abort();
-  }, []);
+  }, [espacoDaUrl]);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -80,6 +90,12 @@ export default function Reservas() {
 
   function atualizarFormulario(evento) {
     setFormulario((atual) => ({ ...atual, [evento.target.name]: evento.target.value }));
+    setErroFormulario(null);
+    setAviso(null);
+  }
+
+  function escolherNaAgenda(inicioEm, fimEm) {
+    setFormulario((atual) => ({ ...atual, inicioEm, fimEm }));
     setErroFormulario(null);
     setAviso(null);
   }
@@ -108,7 +124,7 @@ export default function Reservas() {
         fimEm: dataLocalParaIso(formulario.fimEm),
         finalidade: formulario.finalidade,
       });
-      setFormulario(FORMULARIO_INICIAL);
+      setFormulario((atual) => ({ ...FORMULARIO_INICIAL, espacoId: atual.espacoId }));
       setAviso('Solicitação enviada. Ela ficará pendente até ser analisada pela equipe.');
       setPagina(1);
       setVersao((atual) => atual + 1);
@@ -116,6 +132,34 @@ export default function Reservas() {
       setErroFormulario(erro.message);
     } finally {
       setEnviando(false);
+    }
+  }
+
+  const podeCancelar = (reserva) =>
+    reserva.solicitante_id === usuario.id &&
+    ['PENDENTE', 'APROVADA'].includes(reserva.status) &&
+    new Date(reserva.inicio_em) > new Date() &&
+    !reserva.checkin_em;
+
+  const podeVerCodigo = (reserva) =>
+    reserva.solicitante_id === usuario.id &&
+    reserva.status === 'APROVADA' &&
+    !reserva.checkin_em &&
+    new Date(reserva.fim_em) > new Date();
+
+  async function cancelar(reserva) {
+    if (!window.confirm(`Cancelar a reserva de ${reserva.espaco_nome} em ${dataHora(reserva.inicio_em)}?`)) return;
+    setCancelando(reserva.id);
+    setErroLista(null);
+    setAviso(null);
+    try {
+      await cancelarReserva(reserva.id);
+      setAviso('Reserva cancelada.');
+      setVersao((atual) => atual + 1);
+    } catch (erro) {
+      setErroLista(erro.message);
+    } finally {
+      setCancelando(null);
     }
   }
 
@@ -139,7 +183,10 @@ export default function Reservas() {
 
       {aviso && <Alerta tipo="sucesso">{aviso}</Alerta>}
 
-      <Secao titulo="Solicitar uma reserva" descricao="As novas solicitações são criadas com status pendente.">
+      <Secao
+        titulo="Solicitar uma reserva"
+        descricao="Escolha o espaço, clique num horário livre da agenda e confira o início e o término antes de enviar."
+      >
         {erroEspacos && <Alerta tipo="erro">{erroEspacos}</Alerta>}
         {!carregandoEspacos && !erroEspacos && espacos.length === 0 && (
           <EstadoVazio
@@ -158,6 +205,14 @@ export default function Reservas() {
               onChange={atualizarFormulario}
               required
             />
+            {formulario.espacoId && (
+              <AgendaSemanal
+                espacoId={formulario.espacoId}
+                selecionado={{ inicio: formulario.inicioEm, fim: formulario.fimEm }}
+                aoEscolher={escolherNaAgenda}
+                versao={versao}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo
                 rotulo="Início"
@@ -238,6 +293,9 @@ export default function Reservas() {
                     <th scope="col" className="px-4 py-3 font-bold">
                       Status
                     </th>
+                    <th scope="col" className="px-4 py-3 font-bold">
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-borda">
@@ -250,6 +308,31 @@ export default function Reservas() {
                       <td className="px-4 py-3">{reserva.finalidade}</td>
                       <td className={`px-4 py-3 font-bold ${STATUS[reserva.status]?.estilo ?? ''}`}>
                         {STATUS[reserva.status]?.rotulo ?? reserva.status}
+                        {reserva.status === 'REJEITADA' && reserva.motivo_rejeicao && (
+                          <span className="block font-normal text-suave">Motivo: {reserva.motivo_rejeicao}</span>
+                        )}
+                        {reserva.checkin_em && (
+                          <span className="block font-normal text-suave">Entrada: {dataHora(reserva.checkin_em)}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          {podeVerCodigo(reserva) && (
+                            <Botao variante="secundario" onClick={() => setCodigoAberto(reserva)}>
+                              QR de entrada
+                            </Botao>
+                          )}
+                          {podeCancelar(reserva) && (
+                            <Botao
+                              variante="secundario"
+                              carregando={cancelando === reserva.id}
+                              disabled={cancelando !== null}
+                              onClick={() => cancelar(reserva)}
+                            >
+                              Cancelar
+                            </Botao>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -260,6 +343,8 @@ export default function Reservas() {
           </>
         )}
       </Secao>
+
+      <ModalCodigoEntrada reserva={codigoAberto} aoFechar={() => setCodigoAberto(null)} />
     </div>
   );
 }

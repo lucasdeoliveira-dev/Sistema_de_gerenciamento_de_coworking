@@ -24,7 +24,7 @@ export default function FiltrosEspacos({ busca, tipo, ativo, mostrarSituacao, ao
       <Campo
         rotulo="Buscar"
         type="search"
-        placeholder="Nome do espaço"
+        placeholder="Nome, descrição ou equipamento"
         value={busca}
         onChange={(e) => aoMudarBusca(e.target.value)}
       />

@@ -2,11 +2,20 @@ const { EQUIPE } = require('../../config/perfis');
 const { transacao } = require('../../database/pool');
 const AppError = require('../../utils/AppError');
 const { enviarDecisaoReserva } = require('../../utils/email');
+const { gerarCodigoCheckin } = require('../../utils/codigoCheckin');
 const reservasRepo = require('./reservas.repository');
 
 const naoEncontrada = () => new AppError(404, 'RESERVA_NAO_ENCONTRADA', 'Reserva não encontrada.');
-const jaAnalisada = () =>
-  new AppError(409, 'RESERVA_JA_ANALISADA', 'Esta reserva já foi analisada.');
+const jaAnalisada = () => new AppError(409, 'RESERVA_JA_ANALISADA', 'Esta reserva já foi analisada.');
+const LIMITE_PENDENTES = 20;
+const HORIZONTE_DIAS = 180;
+
+const foraDoFuncionamento = () =>
+  new AppError(
+    422,
+    'FORA_DO_HORARIO',
+    'O horário escolhido está fora do funcionamento do espaço. A reserva precisa caber inteira numa faixa de funcionamento do dia.',
+  );
 const horarioIndisponivel = () =>
   new AppError(
     409,
@@ -30,14 +39,32 @@ async function obter(id, usuario) {
 }
 
 async function criar(dados, usuario, ctx) {
-  if (new Date(dados.inicioEm) <= new Date()) {
+  const inicio = new Date(dados.inicioEm);
+  if (inicio <= new Date()) {
     throw new AppError(422, 'DATA_RESERVA_INVALIDA', 'O início da reserva precisa estar no futuro.');
+  }
+  if (inicio.getTime() - Date.now() > HORIZONTE_DIAS * 86_400_000) {
+    throw new AppError(
+      422,
+      'DATA_RESERVA_INVALIDA',
+      `Só é possível reservar com até ${HORIZONTE_DIAS} dias de antecedência.`,
+    );
   }
 
   return transacao(ctx, async (db) => {
     const espaco = await reservasRepo.buscarEspacoAtivo(dados.espacoId, db);
     if (!espaco) {
       throw new AppError(404, 'ESPACO_NAO_ENCONTRADO', 'Espaço não encontrado ou inativo.');
+    }
+
+    if (!(await reservasRepo.dentroDoFuncionamento(db, dados))) throw foraDoFuncionamento();
+
+    if ((await reservasRepo.contarPendentesFuturas(db, usuario.id)) >= LIMITE_PENDENTES) {
+      throw new AppError(
+        429,
+        'LIMITE_DE_PEDIDOS',
+        `Você já tem ${LIMITE_PENDENTES} pedidos aguardando análise. Aguarde a resposta ou cancele algum.`,
+      );
     }
 
     const conflito = await reservasRepo.existeConflitoAprovado(db, {
@@ -65,7 +92,29 @@ async function atualizarStatus(id, dados, ctx) {
     if (existente.status !== 'PENDENTE') throw jaAnalisada();
 
     if (dados.status === 'APROVADA') {
-      await reservasRepo.bloquearEspaco(existente.espaco_id, db);
+      if (new Date(existente.inicio_em) <= new Date()) {
+        throw new AppError(
+          422,
+          'RESERVA_VENCIDA',
+          'O horário desta reserva já passou. Ela não pode mais ser aprovada.',
+        );
+      }
+
+      const espacoAtivo = await reservasRepo.buscarEspacoAtivo(existente.espaco_id, db);
+      if (!espacoAtivo) {
+        throw new AppError(
+          422,
+          'ESPACO_INATIVO',
+          'O espaço desta reserva está inativo. Reative o espaço ou recuse a reserva.',
+        );
+      }
+
+      const dentro = await reservasRepo.dentroDoFuncionamento(db, {
+        espacoId: existente.espaco_id,
+        inicioEm: existente.inicio_em,
+        fimEm: existente.fim_em,
+      });
+      if (!dentro) throw foraDoFuncionamento();
 
       const conflito = await reservasRepo.existeConflitoAprovado(db, {
         espacoId: existente.espaco_id,
@@ -81,7 +130,8 @@ async function atualizarStatus(id, dados, ctx) {
       db,
       id,
       dados.status,
-      dados.motivoRejeicao,
+      dados.status === 'REJEITADA' ? dados.motivoRejeicao : null,
+      dados.status === 'APROVADA' ? gerarCodigoCheckin() : null,
     );
 
     if (!atualizada) throw jaAnalisada();
@@ -109,4 +159,58 @@ async function atualizarStatus(id, dados, ctx) {
   return reserva;
 }
 
-module.exports = { listar, obter, criar, atualizarStatus };
+async function cancelar(id, usuario, ctx) {
+  return transacao(ctx, async (db) => {
+    const existente = await reservasRepo.buscarPorId(id, db);
+    if (!existente || (!EQUIPE.includes(usuario.perfil) && existente.solicitante_id !== usuario.id)) {
+      throw naoEncontrada();
+    }
+    const cancelada = await reservasRepo.cancelar(db, id);
+    if (!cancelada) {
+      throw new AppError(
+        409,
+        'RESERVA_NAO_CANCELAVEL',
+        'Só é possível cancelar reservas pendentes ou aprovadas que ainda não começaram e sem entrada registrada.',
+      );
+    }
+    return cancelada;
+  });
+}
+
+async function codigoCheckin(id, usuario) {
+  const reserva = await reservasRepo.buscarCodigoCheckin(id);
+  if (!reserva || reserva.solicitante_id !== usuario.id) throw naoEncontrada();
+  if (reserva.status !== 'APROVADA' || !reserva.codigo_checkin) {
+    throw new AppError(409, 'SEM_CHECKIN', 'O código de entrada só existe para reservas aprovadas.');
+  }
+  return {
+    codigo: reserva.codigo_checkin,
+    validoDe: reserva.valido_de,
+    validoAte: reserva.valido_ate,
+    checkinEm: reserva.checkin_em,
+  };
+}
+
+async function checkin({ codigo }, ctx) {
+  return transacao(ctx, async (db) => {
+    const reserva = await reservasRepo.buscarPorCodigoParaCheckin(db, codigo);
+    if (!reserva) throw new AppError(404, 'CODIGO_INVALIDO', 'Código de entrada não encontrado.');
+    if (reserva.status !== 'APROVADA') {
+      throw new AppError(409, 'RESERVA_NAO_APROVADA', 'Esta reserva não está aprovada (pode ter sido cancelada).');
+    }
+    if (reserva.checkin_em) {
+      throw new AppError(409, 'CHECKIN_JA_FEITO', 'A entrada desta reserva já foi registrada.', {
+        checkinEm: reserva.checkin_em,
+      });
+    }
+    if (!reserva.ja_abriu) {
+      throw new AppError(422, 'CHECKIN_CEDO', 'Ainda é cedo: a entrada abre 15 minutos antes do início da reserva.');
+    }
+    if (!reserva.ainda_vale) {
+      throw new AppError(422, 'CHECKIN_ENCERRADO', 'O horário desta reserva já terminou.');
+    }
+    return reservasRepo.registrarCheckin(db, reserva.id, ctx.usuarioId);
+  });
+}
+
+module.exports = { listar, obter, criar, atualizarStatus, cancelar, codigoCheckin, checkin };

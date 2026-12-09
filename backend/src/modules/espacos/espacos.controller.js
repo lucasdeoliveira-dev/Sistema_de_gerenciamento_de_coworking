@@ -16,4 +16,8 @@ async function atualizar(req, res) {
   res.json(await service.atualizar(req.validado.params.id, req.validado.body, req.ctx));
 }
 
-module.exports = { listar, obter, criar, atualizar };
+async function agenda(req, res) {
+  res.json(await service.agenda(req.validado.params.id, req.validado.query, req.usuario));
+}
+
+module.exports = { listar, obter, criar, atualizar, agenda };

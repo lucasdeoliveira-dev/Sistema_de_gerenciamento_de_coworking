@@ -35,4 +35,33 @@ async function atualizar(id, dados, ctx) {
   });
 }
 
-module.exports = { listar, obter, criar, atualizar };
+const DIA_MS = 86_400_000;
+const LIMITE_DIAS_AGENDA = 366;
+
+const hojeEmBrasilia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+function segundaDaSemana(dataIso) {
+  const d = new Date(`${dataIso}T12:00:00Z`);
+  const diaSemana = d.getUTCDay() || 7;
+  return new Date(d.getTime() - (diaSemana - 1) * DIA_MS).toISOString().slice(0, 10);
+}
+
+async function agenda(id, { inicio }, usuario) {
+  const espaco = await obter(id, usuario.perfil);
+  const semana = segundaDaSemana(inicio ?? hojeEmBrasilia());
+  const distancia = Math.abs(Date.parse(semana) - Date.parse(hojeEmBrasilia())) / DIA_MS;
+  if (distancia > LIMITE_DIAS_AGENDA) {
+    throw new AppError(400, 'DATA_FORA_DO_LIMITE', 'A agenda mostra até um ano antes ou depois de hoje.');
+  }
+
+  const ocupados = await espacosRepo.agendaDaSemana(id, semana, usuario.id);
+  return {
+    espaco: { id: espaco.id, nome: espaco.nome, horarios: espaco.horarios },
+    inicio: semana,
+    fim: new Date(Date.parse(`${semana}T12:00:00Z`) + 6 * DIA_MS).toISOString().slice(0, 10),
+    intervaloMinutos: 20,
+    ocupados,
+  };
+}
+
+module.exports = { listar, obter, criar, atualizar, agenda };

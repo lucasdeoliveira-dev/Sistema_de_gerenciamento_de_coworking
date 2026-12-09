@@ -33,6 +33,10 @@ function validarEspaco(dados) {
   else if (nome.length > 120) erros.nome = 'Nome muito longo.';
   if (!TIPOS_ESPACO.includes(dados.tipo)) erros.tipo = 'Escolha o tipo do espaço.';
 
+  if (dados.descricao.trim().length > 1000) erros.descricao = 'A descrição pode ter no máximo 1000 caracteres.';
+  if (dados.termosUso.trim().length > 2000) erros.termosUso = 'Os termos de uso podem ter no máximo 2000 caracteres.';
+  if (dados.equipamentos.length > 30) erros.equipamentos = 'No máximo 30 equipamentos.';
+
   const capacidade = Number(dados.capacidade);
   if (!Number.isInteger(capacidade) || capacidade < 1 || capacidade > 500) {
     erros.capacidade = 'A capacidade deve ser um inteiro de 1 a 500.';
@@ -63,9 +67,13 @@ function FormEspaco({ espaco, aoCancelar, aoSalvar, aoMudarOcupado }) {
     nome: espaco?.nome ?? '',
     tipo: espaco?.tipo ?? 'SALA',
     capacidade: espaco ? String(espaco.capacidade) : '',
+    descricao: espaco?.descricao ?? '',
+    equipamentos: espaco?.equipamentos ?? [],
+    termosUso: espaco?.termos_uso ?? '',
     ativo: espaco?.ativo ?? true,
     horarios: editando ? gradeDoEspaco(espaco) : [{ diaSemana: 1, horaInicio: '08:00', horaFim: '18:00' }],
   });
+  const [novoEquipamento, setNovoEquipamento] = useState('');
   const [errosCampo, setErrosCampo] = useState({});
   const [erro, setErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
@@ -109,6 +117,21 @@ function FormEspaco({ espaco, aoCancelar, aoSalvar, aoMudarOcupado }) {
     });
   }
 
+  function adicionarEquipamento() {
+    const item = novoEquipamento.trim().slice(0, 80);
+    if (!item) return;
+    setDados((atual) => {
+      const repetido = atual.equipamentos.some((e) => e.toLocaleLowerCase('pt-BR') === item.toLocaleLowerCase('pt-BR'));
+      if (repetido || atual.equipamentos.length >= 30) return atual;
+      return { ...atual, equipamentos: [...atual.equipamentos, item] };
+    });
+    setNovoEquipamento('');
+  }
+
+  function removerEquipamento(item) {
+    setDados((atual) => ({ ...atual, equipamentos: atual.equipamentos.filter((e) => e !== item) }));
+  }
+
   function mudarSalvando(valor) {
     setSalvando(valor);
     aoMudarOcupado(valor);
@@ -126,6 +149,9 @@ function FormEspaco({ espaco, aoCancelar, aoSalvar, aoMudarOcupado }) {
       nome: dados.nome.trim(),
       tipo: dados.tipo,
       capacidade: Number(dados.capacidade),
+      descricao: dados.descricao.trim() || null,
+      equipamentos: dados.equipamentos,
+      termosUso: dados.termosUso.trim() || null,
     };
     if (!editando || !mesmaGrade(espaco, horarios)) corpo.horarios = horarios;
     if (editando) corpo.ativo = dados.ativo;
@@ -178,6 +204,87 @@ function FormEspaco({ espaco, aoCancelar, aoSalvar, aoMudarOcupado }) {
           dica="Quantas pessoas cabem ao mesmo tempo."
         />
       </div>
+
+      <Campo rotulo="Descrição" opcional erro={errosCampo.descricao} dica="Para que serve, o que tem de diferente.">
+        {(acessibilidade) => (
+          <textarea
+            {...acessibilidade}
+            rows={3}
+            maxLength={1000}
+            className={ESTILO_ENTRADA}
+            value={dados.descricao}
+            onChange={(e) => alterar('descricao', e.target.value)}
+          />
+        )}
+      </Campo>
+
+      <Campo
+        rotulo="Equipamentos"
+        opcional
+        erro={errosCampo.equipamentos}
+        dica="Escreva um equipamento e aperte Enter (ex.: Projetor, Microscópio)."
+      >
+        {(acessibilidade) => (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <input
+                {...acessibilidade}
+                className={ESTILO_ENTRADA}
+                maxLength={80}
+                value={novoEquipamento}
+                onChange={(e) => setNovoEquipamento(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    adicionarEquipamento();
+                  }
+                }}
+              />
+              <Botao variante="secundario" onClick={adicionarEquipamento} disabled={!novoEquipamento.trim()}>
+                Adicionar
+              </Botao>
+            </div>
+            {dados.equipamentos.length > 0 && (
+              <ul className="flex flex-wrap gap-2" aria-label="Equipamentos adicionados">
+                {dados.equipamentos.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-center gap-1 rounded-full bg-marca-clara px-3 py-1 text-sm text-marca"
+                  >
+                    {item}
+                    <button
+                      type="button"
+                      onClick={() => removerEquipamento(item)}
+                      className="ml-1 font-bold hover:text-erro"
+                      aria-label={`Remover ${item}`}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Campo>
+
+      <Campo
+        rotulo="Termos de uso"
+        opcional
+        erro={errosCampo.termosUso}
+        dica="Regras do espaço que o solicitante vê antes de reservar."
+      >
+        {(acessibilidade) => (
+          <textarea
+            {...acessibilidade}
+            rows={3}
+            maxLength={2000}
+            className={ESTILO_ENTRADA}
+            value={dados.termosUso}
+            onChange={(e) => alterar('termosUso', e.target.value)}
+          />
+        )}
+      </Campo>
 
       <fieldset className="space-y-1">
         <legend className="text-sm font-bold">Horários de funcionamento</legend>
